@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>اكتبوا</title>
+<meta name="theme-color" content="#12303a">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<style>
+:root{--bg:#eef3f3;--fg:#13232a;--cd:#fff;--mu:#5d7078;--pr:#12303a;--ac:#0f766e;--bd:#cfdcdc;--fs:18px}
+@media(prefers-color-scheme:dark){:root{--bg:#0e171a;--fg:#e6eeee;--cd:#17262b;--mu:#92a8ae;--pr:#0a1215;--ac:#4fd1c0;--bd:#27393f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:var(--fs)/1.9 system-ui,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:var(--pr);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;gap:8px;align-items:center}
+header h1{margin:0;font-size:1.15em}
+input,select,textarea,button{font:inherit;color:var(--fg);background:var(--cd);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;max-width:100%}
+header input{flex:1;min-width:0}
+button{cursor:pointer}.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+main{max-width:760px;margin:auto;padding:12px}
+.row{display:flex;gap:8px;margin-bottom:10px}.row>*{flex:1;min-width:0}.row>button{flex:none}
+.n{background:var(--cd);border:1px solid var(--bd);border-right:7px solid var(--c);border-radius:6px;padding:8px 12px;margin-bottom:10px;cursor:pointer}
+.n b{display:block}.n small,.e{color:var(--mu)}
+label{display:block;margin:12px 0 2px;color:var(--mu);font-size:.85em}
+textarea{width:100%;min-height:46vh;line-height:2}.w{width:100%}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tb{display:flex;gap:8px;overflow-x:auto;padding:4px 0}.tb button{flex:none;border-width:2px}
+.chip{display:inline-block;padding:2px 12px;margin:0 0 6px 6px;border:1px solid var(--bd);border-radius:99px;cursor:pointer;background:var(--cd)}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+#pr{display:none}
+@media print{body>*:not(#pr){display:none}#pr{display:block;background:#fff}}
+</style></head><body>
+<header><h1>اكتبوا</h1><input id="q" type="search" placeholder="بحث في كل الملاحظات…"><button class="p" id="add">＋ جديد</button><button id="mn" aria-label="القائمة">⋮</button></header>
+<main id="m"></main><div id="pr"></div>
+<script>
+const T={
+free:["ملاحظة حرة","#0f766e",""],
+fa:["فائدة","#b45309","## الموضوع\n\n## الفائدة\n\n## المصدر\n"],
+had:["حديث","#1d4ed8","## السند\n\n## المتن\n\n## المصدر\n\n## الشرح والفائدة\n"],
+ay:["آية","#7e22ce","## الآية\n\n## السورة ورقم الآية\n\n## التدبر\n"],
+ds:["درس","#c2410c","## المحاضر\n\n## التاريخ\n\n## الملخص\n\n## النقاط الرئيسة\n"],
+ms:["مصطلح","#be185d","## بالإنجليزية\n\n## التعريف\n\n## المصدر\n"]};
+const OL={sn:"السند",b:"المتن",s:"المصدر",m:"الموضوعات",x:"الشرح والفائدة",p:"النقاط الرئيسة",dt:"التاريخ",en:"بالإنجليزية"};
+const $=s=>document.querySelector(s);
+const nz=s=>(s||"").replace(/[\u064B-\u0652\u0670\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").toLowerCase();
+const esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let N=[],Ls={c:[],m:[]},FS=+localStorage.fs||18,F={t:"",c:"",m:""},cur=null;
+try{N=JSON.parse(localStorage.n||"[]");Ls=JSON.parse(localStorage.l||'{"c":[],"m":[]}')}catch(e){}
+N.forEach(n=>{if(n.f){n.b=n.k=="free"?n.f.b||"":Object.entries(n.f).filter(e=>e[1]).map(e=>"## "+OL[e[0]]+"\n"+e[1]).join("\n\n");n.m=n.g||[];delete n.f;delete n.g}n.m=n.m||[];n.b=n.b||"";if(n.c&&!Ls.c.includes(n.c))Ls.c.push(n.c);n.m.forEach(x=>{if(!Ls.m.includes(x))Ls.m.push(x)})});
+document.documentElement.style.setProperty("--fs",FS+"px");
+const save=()=>{try{localStorage.n=JSON.stringify(N);localStorage.l=JSON.stringify(Ls)}catch(e){alert("تعذّر الحفظ: المساحة ممتلئة. احفظ نسخة احتياطية من القائمة ⋮")}};
+function flt(){const q=nz($("#q").value);return N.filter(n=>(!F.t||n.k==F.t)&&(!F.c||n.c==F.c)&&(!F.m||n.m.includes(F.m))&&(!q||nz([n.t,n.c,n.m.join(" "),n.b].join(" ")).includes(q))).sort((a,b)=>b.u-a.u)}
+const opt=(a,v,all)=>`<option value="">${all}</option>`+a.map(x=>`<option value="${esc(x)}" ${v==x?"selected":""}>${esc(x)}</option>`).join("");
+function list(){cur=null;const L=flt();
+$("#m").innerHTML=`<div class=row><select id=ft><option value="">كل الأنواع</option>${Object.keys(T).map(k=>`<option value=${k} ${F.t==k?"selected":""}>${T[k][0]}</option>`).join("")}</select><select id=fc>${opt(Ls.c,F.c,"كل التصنيفات")}</select><select id=fm>${opt(Ls.m,F.m,"كل الموضوعات")}</select></div>`+
+(L.length?L.map(n=>`<div class=n style="--c:${T[n.k][1]}" onclick="ed('${n.id}')"><b>${esc(n.t)||"(بلا عنوان)"}</b><small>${T[n.k][0]}${n.c?" · "+esc(n.c):""}${n.m.length?" · "+n.m.map(esc).join("، "):""}</small></div>`).join(""):`<p class=e>${N.length?"لا نتائج مطابقة.":"لا توجد ملاحظات بعد. اضغط «＋ جديد» لتبدأ."}</p>`);
+$("#ft").onchange=e=>{F.t=e.target.value;list()};$("#fc").onchange=e=>{F.c=e.target.value;list()};$("#fm").onchange=e=>{F.m=e.target.value;list()}}
+function ed(id){draw(N.find(x=>x.id==id)||{id:Date.now()+"",k:"free",t:"",c:"",m:[],b:"",u:0})}
+function draw(n){cur=n;
+$("#m").innerHTML=`<label>قالب جاهز (يضع العناوين داخل الخانة)</label><div class=tb>${Object.keys(T).map(k=>`<button style="border-color:${T[k][1]};${k==n.k?"background:"+T[k][1]+";color:#fff":""}" onclick="tp('${k}')">${T[k][0]}</button>`).join("")}</div>
+<label>العنوان</label><input class=w id=t value="${esc(n.t)}">
+<label>التصنيف</label><div class=row><select id=c>${opt(Ls.c,n.c,"— بلا تصنيف —")}</select><input id=nc placeholder="تصنيف جديد"><button onclick="ad('c')">＋</button></div>
+<label>الموضوعات (اضغط للاختيار)</label><div id=ch>${Ls.m.map(x=>`<span class="chip ${n.m.includes(x)?"on":""}" data-v="${esc(x)}" onclick="this.classList.toggle('on')">${esc(x)}</span>`).join("")||"<span class=e>لا موضوعات بعد، أضف أول موضوع بالأسفل.</span>"}</div>
+<div class=row><input id=nm placeholder="موضوع جديد"><button onclick="ad('m')">＋</button></div>
+<label>النص</label><textarea id=b>${esc(n.b)}</textarea>
+<div class=bar><button onclick="ins('1. ')">١. ترقيم</button><button onclick="ins('- ')">• نقاط</button><button onclick="ins('(توضيح: )')">(توضيح)</button></div>
+<div class=bar><button class=p onclick=sv()>حفظ</button><button onclick=list()>رجوع</button><button onclick="ex('w',[rd()])">Word</button><button onclick="ex('p',[rd()])">PDF</button>${N.includes(n)?"<button onclick=del()>حذف</button>":""}</div>`}
+function rd(){cur.t=$("#t").value.trim();cur.c=$("#c").value;cur.m=[...document.querySelectorAll(".chip.on")].map(e=>e.dataset.v);cur.b=$("#b").value;return cur}
+function tp(k){rd();const s=T[k][2];cur.k=k;let st=cur.b.length;if(s){cur.b=cur.b.trim()?cur.b.replace(/\s*$/,"\n\n")+s:s;st=cur.b.length-s.length}draw(cur);const a=$("#b");a.focus();const p=s?cur.b.indexOf("\n",st)+1:cur.b.length;a.setSelectionRange(p,p)}
+function ins(s){const a=$("#b"),i=a.selectionStart,pre=i&&a.value[i-1]!="\n"&&s[0]!="("?"\n":"";a.setRangeText(pre+s,i,a.selectionEnd,"end");if(s[0]=="("){const p=a.selectionStart-1;a.setSelectionRange(p,p)}a.focus()}
+function ad(t){rd();const v=$(t=="c"?"#nc":"#nm").value.trim();if(!v)return;if(!Ls[t].includes(v))Ls[t].push(v);if(t=="c")cur.c=v;else if(!cur.m.includes(v))cur.m.push(v);save();draw(cur)}
+function sv(){rd();if(!cur.t&&!cur.b.trim())return alert("اكتب عنوانًا أو نصًا قبل الحفظ");cur.u=Date.now();if(!N.includes(cur))N.push(cur);save();list()}
+function del(){if(confirm("حذف هذه الملاحظة نهائيًا؟")){N=N.filter(x=>x!=cur);save();list()}}
+function lists(){cur=null;$("#m").innerHTML=["c","m"].map(t=>`<h3>${t=="c"?"التصنيفات":"الموضوعات"}</h3>`+Ls[t].map((x,i)=>`<div class=row><input value="${esc(x)}" onchange="rn('${t}',${i},this.value)"><button onclick="rm('${t}',${i})">حذف</button></div>`).join("")+`<div class=row><input id=a${t} placeholder="إضافة جديد"><button class=p onclick="ln('${t}')">＋ أضف</button></div>`).join("")+`<p class=e>تغيير الاسم يتحدّث في كل الملاحظات. ولا يُحذف عنصر مستعمل.</p><div class=bar><button onclick=list()>رجوع</button></div>`}
+function rn(t,i,v){v=v.trim();const o=Ls[t][i];if(!v||Ls[t].includes(v)){alert("الاسم فارغ أو موجود مسبقًا");return lists()}Ls[t][i]=v;N.forEach(n=>{if(t=="c"){if(n.c==o)n.c=v}else n.m=n.m.map(x=>x==o?v:x)});save()}
+function rm(t,i){const o=Ls[t][i];if(N.some(n=>t=="c"?n.c==o:n.m.includes(o)))return alert("هذا العنصر مستعمل في ملاحظات، فلا يُحذف. غيّر اسمه بدلًا من ذلك.");Ls[t].splice(i,1);save();lists()}
+function ln(t){const v=$("#a"+t).value.trim();if(v&&!Ls[t].includes(v)){Ls[t].push(v);save()}lists()}
+const fm=s=>esc(s).replace(/\(توضيح:[^)]*\)/g,m=>`<span style="color:#6b7280">${m}</span>`);
+function rich(s,c){let h="",l="";const cl=()=>{if(l){h+=`</${l}>`;l=""}};
+s.split("\n").forEach(x=>{x=x.trimEnd();let m;
+if(m=x.match(/^##\s+(.*)/)){cl();h+=`<h4 style="color:${c};margin:12px 0 2px">${esc(m[1])}</h4>`}
+else if(m=x.match(/^[-•*]\s+(.*)/)){if(l!="ul"){cl();h+="<ul>";l="ul"}h+=`<li>${fm(m[1])}</li>`}
+else if(m=x.match(/^\d+[.\-)]\s+(.*)/)){if(l!="ol"){cl();h+="<ol>";l="ol"}h+=`<li>${fm(m[1])}</li>`}
+else if(x.trim()){cl();h+=`<p style="margin:0 0 6px">${fm(x)}</p>`}else cl()});cl();return h}
+const body=n=>{const t=T[n.k];return `<section style="border-right:6px solid ${t[1]};padding:4px 14px;margin:0 0 24px;page-break-inside:avoid"><h2 style="color:${t[1]};margin:0">${esc(n.t)||"بلا عنوان"}</h2><p style="color:#666;margin:0 0 8px;font-size:.8em">${t[0]}${n.c?" — "+esc(n.c):""}${n.m.length?" — "+n.m.map(x=>"#"+esc(x.replace(/\s+/g,"_"))).join(" "):""}</p>${rich(n.b,t[1])}</section>`};
+const css=s=>`${s}{direction:rtl;font-family:Tahoma,'Noto Naskh Arabic',serif;font-size:${Math.round(FS*.75)+1}pt;line-height:1.9;color:#222}`;
+function dl(s,t,e,nm){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([(t.includes("json")?"":"\ufeff")+s],{type:t+";charset=utf-8"}));a.download=(nm||"اكتبوا-"+new Date().toISOString().slice(0,10))+"."+e;a.click()}
+const md=n=>`# ${n.t}\nالنوع: ${T[n.k][0]}${n.c?"\nالتصنيف: "+n.c:""}${n.m.length?"\nالموضوعات: "+n.m.map(x=>"[["+x+"]]").join("، "):""}\n\n${n.b}`;
+function ex(m,L){L=L||flt();if(!L.length)return alert("لا توجد ملاحظات للتصدير");
+if(m=="p"){$("#pr").innerHTML=`<style>${css("#pr")}</style>`+L.map(body).join("");setTimeout(print,60)}
+else if(m=="w")dl(`<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>${css("body")}</style></head><body dir="rtl">${L.map(body).join("")}</body></html>`,"application/msword","doc");
+else dl(L.map(md).join("\n\n---\n\n"),"text/markdown","md")}
+onafterprint=()=>$("#pr").innerHTML="";
+function mn(){cur=null;$("#m").innerHTML=`<h3>التصدير</h3><p class=e>يشمل ${flt().length} ملاحظة حسب البحث والفلتر الحاليين. لحفظ PDF اختر «حفظ بصيغة PDF» في نافذة الطباعة.</p><div class=bar><button class=p onclick="ex('w')">Word</button><button class=p onclick="ex('p')">PDF</button><button onclick="ex('m')">Markdown</button></div>
+<h3>القوائم</h3><div class=bar><button onclick=lists()>إدارة التصنيفات والموضوعات</button></div>
+<h3>نسخة احتياطية</h3><div class=bar><button onclick="dl(JSON.stringify({n:N,l:Ls}),'application/json','json','اكتبوا-نسخة')">حفظ نسخة</button><button onclick="$('#rf').click()">استرجاع</button><input id=rf type=file accept=.json hidden></div>
+<h3>حجم الخط</h3><select id=fs>${[16,18,20,22,24].map(s=>`<option ${s==FS?"selected":""}>${s}</option>`).join("")}</select><div class=bar><button onclick=list()>رجوع</button></div>`;
+$("#fs").onchange=e=>{FS=+e.target.value;localStorage.fs=FS;document.documentElement.style.setProperty("--fs",FS+"px")};
+$("#rf").onchange=async e=>{try{let a=JSON.parse((await e.target.files[0].text()).replace(/^\ufeff/,""));if(Array.isArray(a))a={n:a,l:{c:[],m:[]}};if(!Array.isArray(a.n))throw 0;a.n.filter(x=>x&&x.id&&T[x.k]).forEach(x=>{if(x.f){x.b=Object.values(x.f).join("\n\n");x.m=x.g||[];delete x.f}x.m=x.m||[];x.b=x.b||"";const i=N.findIndex(y=>y.id==x.id);if(i<0)N.push(x);else if(x.u>N[i].u)N[i]=x});["c","m"].forEach(t=>((a.l||{})[t]||[]).forEach(v=>{if(!Ls[t].includes(v))Ls[t].push(v)}));N.forEach(n=>{if(n.c&&!Ls.c.includes(n.c))Ls.c.push(n.c);n.m.forEach(x=>{if(!Ls.m.includes(x))Ls.m.push(x)})});save();list();alert("تم الاسترجاع")}catch(_){alert("الملف غير صالح. اختر ملف نسخة احتياطية بصيغة json.")}}}
+$("#add").onclick=()=>ed();$("#mn").onclick=mn;$("#q").oninput=list;list();
+navigator.storage?.persist?.();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script></body></html>
